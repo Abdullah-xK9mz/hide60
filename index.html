@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12171b">
+<title>استغماية في ٦٠</title>
+<!--
+  استغماية في ٦٠ — واجهة اللعبة (ملف واحد، من غير مكتبات)
+  الشاشات: البداية / التخبية / تمرير الموبايل / التدوير / النتيجة
+  المنطق بيتوصل من بره عن طريق window.HideLogic (اتفاقية في README)
+-->
+<style>
+/* =========================================================
+   ١) الأساسيات
+   ========================================================= */
+:root{
+  --bg:#12171b;
+  --panel:#1e262c;
+  --panel2:#252e35;
+  --line:#39454e;
+  --text:#f3efe7;
+  --muted:#9dabb2;
+  --green:#7fae60;
+  --green2:#a2c983;
+  --amber:#d9a25c;
+  --teal:#63bdb1;
+  --red:#d97c73;
+  --blue:#6fb3d0;
+  --radius:16px;
+  --font: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", Arial, sans-serif;
+  --soft:0 10px 24px -14px rgba(0,0,0,.85);
+  --panel-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 22px -16px rgba(0,0,0,.9);
+}
+
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html,body{
+  margin:0; padding:0; height:100%;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font);
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+body{
+  height:100dvh;
+  display:flex;
+  justify-content:center;
+  background:radial-gradient(125% 85% at 50% 0%, #1e272e 0%, #141a1f 55%, #101519 100%);
+  user-select:none;
+  -webkit-user-select:none;
+}
+
+.screen{
+  position:fixed;
+  inset:0;
+  display:none;
+  flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 10px);
+  max-width:520px;
+  margin:0 auto;
+  gap:6px;
+}
+.screen.on{ display:flex; }
+
+.hidden{ display:none !important; }
+
+/* شاشات اللعب بعرض الشاشة كله */
+#s-hide, #s-search, #s-settings{ max-width:none; }
+
+/* أزرار */
+.btn{
+  appearance:none;
+  border:0;
+  border-radius:15px;
+  padding:15px 18px;
+  min-height:52px;
+  font-family:inherit;
+  font-size:17px;
+  font-weight:700;
+  color:#15230f;
+  background:linear-gradient(180deg,#9dc37b,#719e55);
+  cursor:pointer;
+  transition:transform .08s ease, filter .15s ease;
+  width:100%;
+  box-shadow:
+    0 12px 22px -14px rgba(0,0,0,.95),
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -2px 0 rgba(0,0,0,.16);
+}
+.btn:active{ transform:translateY(1px) scale(.995); filter:brightness(1.05); }
+.btn.primary{ background:linear-gradient(180deg,#a9cf8a,#7aa85c); color:#15230f; }
+.btn.ghost{
+  background:linear-gradient(180deg,#232c33,#1a2127);
+  color:var(--text);
+  border:1px solid var(--line);
+  box-shadow:var(--soft), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.btn.small{ font-size:14.5px; padding:11px 14px; min-height:44px; }
+.btn .ico{ width:17px; height:17px; vertical-align:-3px; margin-inline-end:7px; opacity:.92; }
+.btn[disabled]{ opacity:.42; pointer-events:none; }
+.btn.amber{ background:linear-gradient(180deg,#e6b678,#c98f4a); color:#2a1c0b; }
+
+input{
+  width:100%;
+  font-family:inherit;
+  font-size:16px;
+  color:var(--text);
+  background:linear-gradient(180deg,#1b2329,#1e262d);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:15px 16px;
+  outline:none;
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.38), 0 1px 0 rgba(255,255,255,.04);
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+input::placeholder{ color:#71828b; }
+input:focus{ border-color:#6f9c53; box-shadow:inset 0 2px 7px rgba(0,0,0,.38), 0 0 0 3px rgba(127,174,96,.16); }
+
+.field{ display:block; }
+.field span{ display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+
+.credit{ margin:0; font-size:9.5px; line-height:1.5; color:#8b979d; text-align:center; white-space:nowrap; }
+.credit a{ color:#a9b6bc; }
+
+/* =========================================================
+   ٢) شاشة البداية
+   ========================================================= */
+#s-home .wrap{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  justify-content:center;
+  height:100%;
+  width:100%;
+  max-width:1180px;
+  margin-inline:auto;
+}
+#s-home .col{ display:flex; flex-direction:column; gap:10px; min-width:0; }
+
+.brand{ text-align:start; }
+.brand h1{
+  margin:0;
+  font-size:30px;
+  letter-spacing:.2px;
+  color:#f6f2ea;
+}
+.brand .sub{
+  margin:8px 0 0;
+  font-size:12.5px;
+  line-height:1.65;
+  color:#a8b4b9;
+}
+.badge-room{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-size:11px;
+  color:#c9d3d7;
+  background:linear-gradient(180deg,#232c33,#1a2127);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:5px 11px;
+  margin-bottom:8px;
+  box-shadow:var(--panel-shadow);
+}
+.badge-room i{
+  width:7px; height:7px; border-radius:50%;
+  background:var(--amber);
+  box-shadow:0 0 8px rgba(217,162,92,.7);
+}
+
+.rules{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.rules li{ display:flex; gap:9px; align-items:flex-start; font-size:12px; line-height:1.55; color:#a8b4b9; }
+.rules b{
+  flex:0 0 auto; width:20px; height:20px; border-radius:7px;
+  background:linear-gradient(180deg,#2b353c,#212930);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  color:var(--green2); font-size:11px; display:grid; place-items:center; margin-top:1px;
+}
+
+/* =========================================================
+   ٣) الأوضة (موديلات 3D حقيقية، كاميرا ثابتة من فوق)
+   ========================================================= */
+.game-grid{
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  max-width:1180px;
+  margin-inline:auto;
+  display:flex;
+  align-items:stretch;
+  justify-content:center;
+  gap:12px;
+}
+.side{
+  flex:1 1 170px;
+  min-width:0;
+  max-width:clamp(140px, 21vw, 230px);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:8px;
+}
+.room-area{
+  flex:1 1 auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+}
+.room-slot{ height:100%; width:100%; max-height:min(100%, 620px); }
+
+.room{
+  position:relative;
+  width:100%;
+  height:100%;
+  border-radius:20px;
+  overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%, #2c2620 0%, #211c17 55%, #17130f 100%);
+  box-shadow:
+    inset 0 0 0 12px #2f353b,
+    inset 0 0 0 13px #454d55,
+    inset 0 0 60px rgba(0,0,0,.55),
+    0 26px 50px -24px rgba(0,0,0,.9);
+  touch-action:manipulation;
+}
+.room3d{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+.spots{ position:absolute; inset:0; }
+.room-loading{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  font-size:12px; color:#a9a094; letter-spacing:.3px;
+}
+
+/* نقطة التخبية: زر شفاف فوق الموديل */
+.spot{
+  position:absolute;
+  appearance:none; border:0; background:none; padding:0; margin:0;
+  cursor:pointer; font-family:inherit;
+  border-radius:12px;
+  transition:transform .12s ease;
+}
+.spot::before{
+  content:"";
+  position:absolute; inset:-4px; border-radius:12px;
+  pointer-events:none; opacity:0;
+}
+.spot.picked::before{ opacity:1; box-shadow:0 0 0 2px var(--green2), 0 0 20px rgba(162,201,131,.45); }
+.spot.hint::before{   opacity:1; box-shadow:0 0 0 2px rgba(217,162,92,.85), 0 0 18px rgba(217,162,92,.4); }
+.spot.hit::before{    opacity:1; box-shadow:0 0 0 2px var(--green2), 0 0 22px rgba(162,201,131,.55); }
+.spot.miss::before{   opacity:1; box-shadow:0 0 0 2px rgba(217,124,115,.85), 0 0 18px rgba(217,124,115,.45); }
+.spot:active{ transform:scale(.97); }
+.spot:focus-visible{ outline:2px solid var(--green2); outline-offset:3px; }
+.spot.probed{ pointer-events:none; }
+
+.spot .tag{
+  position:absolute;
+  left:50%; top:calc(100% + 1px); bottom:auto;
+  transform:translateX(-50%);
+  pointer-events:none;
+  font-size:8px;
+  line-height:1;
+  color:#f0ece2;
+  background:rgba(16,20,24,.72);
+  border-radius:6px;
+  padding:2px 4px;
+  white-space:nowrap;
+  opacity:.94;
+  pointer-events:none;
+  box-shadow:0 1px 3px rgba(0,0,0,.45);
+}
+.spot.empty .tag{ opacity:.55; }
+
+.room-tag{
+  position:absolute;
+  z-index:3;
+  pointer-events:auto;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transform:translate(-50%,-50%);
+  font-size:8px;
+  letter-spacing:.4px;
+  color:rgba(243,239,231,.62);
+  background:rgba(14,17,20,.34);
+  border-radius:5px;
+  padding:1px 5px;
+  white-space:nowrap;
+  pointer-events:none;
+}
+.room-tag .zi{ font-style:normal; opacity:.7; font-size:9px; }
+.room-tag.on{ background:rgba(127,174,96,.34); color:#f6f2ea; }
+.room-tag.dim{ opacity:.3; }
+.spot{ z-index:2; }
+
+.chip{
+  position:absolute;
+  top:calc(100% + 1px);
+  left:50%;
+  pointer-events:none;
+  transform:translateX(-50%);
+  font-size:9.5px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:999px;
+  white-space:nowrap;
+  background:#2a323a;
+  color:#dfe6ea;
+  box-shadow:0 4px 10px -4px rgba(0,0,0,.9);
+  opacity:0;
+  pointer-events:none;
+}
+.chip.on{ opacity:1; }
+.spot.above .tag, .spot.above .chip{ top:auto; bottom:calc(100% + 1px); }
+.spot.chip-on .tag{ display:none; }
+.chip.empty{ background:#333c44; color:#b9c4ca; }
+.chip.hint{ background:#4a3a22; color:#f0c88e; }
+.chip.hit{ background:#2f4a2a; color:#bde39f; }
+.chip.miss{ background:#4a2f2c; color:#f0b3ad; }
+
+/* شخص صغير بيبان في الآخر */
+.char{
+  position:absolute;
+  left:50%; top:48%;
+  width:26px; height:32px;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  animation:pop .22s ease-out;
+  z-index:3;
+}
+@keyframes pop{
+  from{ transform:translate(-50%,-50%) scale(.4); opacity:0; }
+  to{ transform:translate(-50%,-50%) scale(1); opacity:1; }
+}
+.char .body{
+  position:absolute; left:8%; right:8%; bottom:0; height:58%;
+  border-radius:50% 50% 42% 42% / 62% 62% 38% 38%;
+  background:linear-gradient(180deg,#bd7a5f,#8d5340);
+  box-shadow:0 6px 10px -4px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.22);
+}
+.char .head{
+  position:absolute; left:50%; top:0; width:62%; aspect-ratio:1;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:linear-gradient(180deg,#e9c59f,#c2956c);
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.25), 0 3px 6px -2px rgba(0,0,0,.7);
+}
+.char .head::after{
+  content:""; position:absolute; inset:0 0 46% 0;
+  border-radius:50% 50% 0 0;
+  background:linear-gradient(180deg,#3b2f2a,#2a211d);
+}
+
+/* شاشات ضيقة: نوسّع الأوضة على حساب العمودين */
+@media (max-width:740px){
+  .screen{ padding-left:10px; padding-right:10px; }
+  .game-grid{ gap:8px; }
+  .probes .lbl, .timer small{ font-size:10px; }
+  .scorebar{ font-size:9.5px; padding:5px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .who{ font-size:10px; }
+}
+
+/* =========================================================
+   ٤) شريط المعلومات (HUD)
+   ========================================================= */
+.who{
+  font-size:11px;
+  color:var(--muted);
+  text-align:center;
+}
+.who b{ color:#e7e1d6; font-size:12.5px; display:block; margin-top:2px; }
+
+.timer{
+  display:flex; align-items:baseline; justify-content:center; gap:5px;
+  background:linear-gradient(180deg,#242d34,#1a2127);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:7px 10px;
+  font-variant-numeric:tabular-nums;
+  box-shadow:var(--panel-shadow);
+}
+.timer span{ font-size:26px; font-weight:800; line-height:1; }
+.timer small{ font-size:10px; color:var(--muted); }
+.timer.low{ border-color:#a4574f; box-shadow:0 0 0 3px rgba(217,124,115,.12), var(--panel-shadow); }
+.timer.low span{ color:var(--red); }
+
+.timebar{ height:4px; border-radius:4px; background:#222a31; overflow:hidden; }
+.timebar i{
+  display:block; height:100%; width:100%;
+  background:linear-gradient(90deg,#8fbb6d,#5f9a8f);
+  transition:width .25s linear;
+}
+.timebar.low i{ background:linear-gradient(90deg,#d9a25c,#d97c73); }
+
+/* عدّاد اللقطات */
+.probes{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  background:linear-gradient(180deg,#242d34,#1a2127);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:8px 8px 9px;
+  box-shadow:var(--panel-shadow);
+}
+.probes .lbl{ font-size:10px; color:var(--muted); }
+.probes .row{ display:flex; align-items:center; gap:7px; }
+.probes .num{ font-size:22px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+.dots{ display:flex; gap:5px; }
+.dots i{
+  width:9px; height:9px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f3d7a4,#c8913f);
+  box-shadow:0 0 8px rgba(217,162,92,.5);
+  transition:opacity .2s ease, transform .2s ease;
+}
+.dots i.used{ background:#3a444c; box-shadow:none; opacity:.55; transform:scale(.82); }
+
+/* سطر التلميح */
+.hint{
+  margin:0;
+  background:linear-gradient(180deg,#232c33,#1a2127);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:6px 12px;
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  white-space:nowrap; overflow:hidden;
+  box-shadow:var(--panel-shadow);
+  font-size:11.5px;
+  color:#b6c1c6;
+}
+.hint b{ font-size:12px; color:var(--green2); flex:0 0 auto; }
+.hint.amber b{ color:var(--amber); }
+.foot{
+  margin:0; text-align:center; font-size:9.5px; color:#7b878d;
+}
+.foot b{ color:#a3b0b6; }
+
+/* شريط النتيجة */
+.scorebar{
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  font-size:10.5px; color:#b6c1c6;
+  background:linear-gradient(180deg,#232c33,#1a2127);
+  border:1px solid var(--line);
+  border-radius:11px;
+  padding:5px 8px;
+  box-shadow:var(--panel-shadow);
+  white-space:nowrap; overflow:hidden;
+}
+.scorebar b{ color:#e7e1d6; font-variant-numeric:tabular-nums; }
+.scorebar .vs{ color:#6f7d85; }
+
+/* =========================================================
+   ٤ب) شاشة الإعدادات
+   ========================================================= */
+.set-wrap{
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  max-width:1180px;
+  margin-inline:auto;
+  display:flex;
+  align-items:stretch;
+  justify-content:center;
+  gap:16px;
+}
+.set-left{
+  flex:0 1 300px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:8px;
+}
+.set-right{
+  flex:1 1 auto;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:7px;
+}
+.set-title{ margin:0; font-size:21px; }
+.set-sub{ margin:0; font-size:11.5px; color:#a8b4b9; line-height:1.6; }
+
+.set-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:linear-gradient(180deg,#1f272e,#181e24);
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:6px 10px;
+  box-shadow:var(--panel-shadow);
+}
+.set-row > .k{
+  flex:0 0 84px;
+  font-size:11.5px;
+  color:#c3cdd2;
+}
+.seg{
+  flex:1 1 auto;
+  display:flex;
+  gap:5px;
+  min-width:0;
+}
+.seg button{
+  appearance:none;
+  flex:1 1 0;
+  min-width:0;
+  font-family:inherit;
+  font-size:11.5px;
+  font-weight:700;
+  color:#b9c4ca;
+  background:linear-gradient(180deg,#262f36,#1d242a);
+  border:1px solid #333f47;
+  border-radius:9px;
+  padding:7px 4px;
+  cursor:pointer;
+  transition:background .15s ease, color .15s ease, box-shadow .15s ease;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.seg button.on{
+  color:#16230f;
+  background:linear-gradient(180deg,#a9cf8a,#7aa85c);
+  border-color:#6f9c53;
+  box-shadow:0 6px 14px -8px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.set-foot{
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.set-foot .btn{ width:auto; flex:1 1 0; }
+.set-foot .btn.ghost{ flex:0 0 auto; width:auto; min-width:104px; }
+
+/* =========================================================
+   ٥) شاشة تمرير الموبايل والنتيجة
+   ========================================================= */
+.center-card{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  text-align:center;
+  width:100%;
+  max-width:560px;
+  margin-inline:auto;
+  background:linear-gradient(180deg,#1f272e,#171d22);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:22px;
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.center-card h2{ margin:0; font-size:23px; line-height:1.4; }
+.center-card p{ margin:0; font-size:13px; color:#a8b4b9; line-height:1.6; }
+.center-card .btn{ width:auto; min-width:210px; padding-inline:26px; }
+.eye{
+  width:56px; height:56px; border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,#2f3a42,#1a2126);
+  border:1px solid #414d56;
+  display:grid; place-items:center;
+  box-shadow:0 10px 20px -12px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.eye img{ width:30px; height:30px; opacity:.85; }
+
+.result-card{ gap:10px; }
+.result-card h2.win{ color:var(--green2); }
+.result-card h2.lose{ color:var(--red); }
+.score{
+  display:flex; gap:10px; margin-top:2px;
+}
+.score .p{
+  background:linear-gradient(180deg,#242d34,#1a2127);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:7px 12px;
+  font-size:12px;
+  color:#c9d3d7;
+  box-shadow:var(--panel-shadow);
+}
+.score .p b{ display:block; font-size:17px; color:#f0ece4; margin-top:2px; font-variant-numeric:tabular-nums; }
+
+/* =========================================================
+   ٦) رسالة لف الموبايل + الشاشات الصغيرة
+   ========================================================= */
+.rotate-hint{
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:80;
+  background:var(--bg);
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:16px;
+  padding:28px;
+  text-align:center;
+}
+.rotate-hint .ph{
+  width:76px; height:76px;
+  animation:tilt 2.6s ease-in-out infinite;
+}
+.rotate-hint .ph i{
+  display:block; width:44px; height:64px; margin:6px auto;
+  border-radius:9px;
+  border:3px solid #d9d3c8;
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.06);
+}
+@keyframes tilt{
+  0%, 18%{ transform:rotate(0deg); }
+  48%, 74%{ transform:rotate(90deg); }
+  100%{ transform:rotate(0deg); }
+}
+.rotate-hint p{ margin:0; font-size:17px; font-weight:700; line-height:1.5; }
+@media (prefers-reduced-motion: reduce){ .rotate-hint .ph{ animation:none; } }
+
+@media (orientation:portrait) and (max-width:900px){
+  #s-hide.on .rotate-hint,
+  #s-search.on .rotate-hint{ display:flex; }
+}
+
+/* أفقي: عمودين للبداية */
+@media (orientation:landscape){
+  .side .btn{ font-size:14.5px; line-height:1.3; padding:12px 10px; }
+}
+@media (orientation:landscape) and (max-height:560px){
+  #s-home .wrap{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    align-content:center;
+    align-items:center;
+    gap:10px 26px;
+  }
+  .brand h1{ font-size:26px; }
+  .brand .sub{ font-size:11.5px; line-height:1.55; }
+  .rules li{ font-size:10.5px; }
+  .rules{ gap:4px; }
+  .center-card{ padding:16px; gap:9px; }
+  .center-card h2{ font-size:20px; }
+}
+@media (orientation:landscape) and (max-height:400px){
+  .timer span{ font-size:22px; }
+  .probes .num{ font-size:19px; }
+  .hint{ font-size:10.5px; padding:5px 10px; }
+  .foot{ font-size:9px; }
+  .side{ flex:0 0 108px; max-width:108px; }
+  .spot .tag{ font-size:8px; padding:2px 4px; }
+  .char{ width:22px; height:27px; }
+}
+@media (max-height:330px){ .foot{ display:none; } }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     شاشة ١: البداية
+     ========================================================= -->
+<section class="screen on" id="s-home">
+  <div class="wrap">
+    <div class="col">
+      <header class="brand">
+        <span class="badge-room"><i></i> لعبة اتنين على موبايل واحد</span>
+        <h1>استغماية في ٦٠</h1>
+        <p class="sub">
+          واحد بيخبي نفسه في حاجة في الأوضة، والتاني عنده ٣ لقطات نور
+          وتخمين واحد في ٦٠ ثانية.
+        </p>
+      </header>
+
+      <ul class="rules">
+        <li><b>١</b><span>اللاعب الأول يختار مكان يخبي فيه نفسه.</span></li>
+        <li><b>٢</b><span>ادي الموبايل لصاحبك من غير ما يشوف.</span></li>
+        <li><b>٣</b><span>عنده ٣ لقطات نور وتخمين واحد بس.</span></li>
+        <li><b>٤</b><span>٦٠ ثانية وبعدها تتبادلوا الأدوار.</span></li>
+      </ul>
+    </div>
+
+    <div class="col">
+      <label class="field">
+        <span>اسم اللاعب الأول</span>
+        <input id="n1" type="text" maxlength="12" placeholder="مثلا عبدالله" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>اسم اللاعب التاني</span>
+        <input id="n2" type="text" maxlength="12" placeholder="مثلا محمود" autocomplete="off">
+      </label>
+      <div class="scorebar" id="home-summary">قواعد الماتش</div>
+      <button class="btn primary" id="btn-start">يلا نبدأ</button>
+      <p class="credit">أثاث <a href="https://models.codelove.in/models/collection/q-house-interior/" target="_blank" rel="noopener">House Interior</a> (CC0) · أيقونات <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0)</p>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================
+     شاشة ١ب: الإعدادات
+     ========================================================= -->
+<section class="screen" id="s-settings">
+  <div class="set-wrap">
+    <div class="set-left">
+      <h2 class="set-title">إعدادات الماتش</h2>
+      <p class="set-sub">
+        ظبطوا القواعد قبل ما تبدأوا. بنفتكر اختياراتكم المرة الجاية.
+      </p>
+      <div class="set-foot">
+        <button class="btn primary" id="btn-set-go">يلا نبدأ</button>
+        <button class="btn ghost small" id="btn-set-back">رجوع</button>
+      </div>
+    </div>
+    <div class="set-right" id="set-rows"></div>
+  </div>
+</section>
+
+<!-- =========================================================
+     شاشة ٢: التخبية
+     ========================================================= -->
+<section class="screen" id="s-hide">
+  <div class="game-grid">
+    <aside class="side">
+      <p class="who">الدور <b id="hide-round">١</b></p>
+      <p class="who">بيخبي دلوقتي<b id="hide-name">—</b></p>
+      <div class="scorebar" id="score-hide">—</div>
+    </aside>
+
+    <div class="room-area"><div class="room-slot" id="slot-hide"></div></div>
+
+    <aside class="side">
+      <button class="btn primary" id="btn-done-hide" disabled>خلصت، ادي الموبايل</button>
+    </aside>
+  </div>
+
+  <p class="hint"><b>إنت اللي بتخبي</b><span>دوس على أي حاجة في الأوضة تخبي وراها</span></p>
+
+  <div class="rotate-hint"><div class="ph"><i></i></div><p>لف الموبايل على جنبه عشان تلعب</p></div>
+</section>
+
+<!-- =========================================================
+     شاشة ٣: ادي الموبايل
+     ========================================================= -->
+<section class="screen" id="s-pass">
+  <div class="center-card">
+    <div class="eye"><img src="assets/question.png" alt=""></div>
+    <h2 id="pass-title">ادي الموبايل لمحمود</h2>
+    <p id="pass-sub">متقولوش إنت مخبي فين. لما الموبايل يوصله، يدوس على الزرار.</p>
+    <button class="btn primary" id="btn-pass">أنا محمود، يلا ندور</button>
+  </div>
+</section>
+
+<!-- =========================================================
+     شاشة ٤: التدوير
+     ========================================================= -->
+<section class="screen" id="s-search">
+  <div class="game-grid">
+    <aside class="side">
+      <div class="timer" id="timer"><span id="time">٦٠</span><small>ثانية</small></div>
+      <div class="timebar" id="timebar"><i id="timefill"></i></div>
+      <p class="who">بتدوّر على<b id="seek-name">—</b></p>
+      <div class="scorebar" id="score-search">—</div>
+    </aside>
+
+    <div class="room-area"><div class="room-slot" id="slot-search"></div></div>
+
+    <aside class="side">
+      <div class="probes">
+        <span class="lbl">لقطات فاضلة</span>
+        <div class="row">
+          <span class="num" id="probe-num">٣</span>
+          <span class="dots" id="probe-dots"><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <button class="btn amber" id="btn-guess">
+        <img class="ico" src="assets/target.png" alt="">التخمين النهائي
+      </button>
+    </aside>
+  </div>
+
+  <p class="hint" id="search-hint"><b>دورك تدوّر</b><span>دوس على ٣ أماكن تشوفها بالنور، وبعدين خمّن</span></p>
+  <p class="foot">استغماية في ٦٠ · أثاث House Interior (CC0) · أيقونات Kenney (CC0)</p>
+
+  <div class="rotate-hint"><div class="ph"><i></i></div><p>لف الموبايل على جنبه عشان تلعب</p></div>
+</section>
+
+<!-- =========================================================
+     شاشة ٥: النتيجة
+     ========================================================= -->
+<section class="screen" id="s-result">
+  <div class="center-card result-card">
+    <h2 id="res-title" class="win">لقيتوه!</h2>
+    <p id="res-sub">كان مخبي في السرير</p>
+    <div class="score" id="score">
+      <div class="p"><span id="sc-n1">عبدالله</span><b id="sc-v1">٠</b></div>
+      <div class="p"><span id="sc-n2">محمود</span><b id="sc-v2">٠</b></div>
+    </div>
+    <button class="btn primary" id="btn-next">دور محمود يخبي</button>
+    <button class="btn ghost small" id="btn-rematch">العبوا تاني من الأول</button>
+  </div>
+</section>
+
+<script src="hide-logic.js"></script>
+<script>
+/* =========================================================
+   ١) أدوات صغيرة
+   ========================================================= */
+function $(id){ return document.getElementById(id); }
+function ar(n){
+  var d = '٠١٢٣٤٥٦٧٨٩';
+  return String(n).replace(/[0-9]/g, function(c){ return d[+c]; });
+}
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function repeat(str, n){ var o=''; for (var i=0;i<n;i++) o+=str; return o; }
+
+/* =========================================================
+   ٢) الإعدادات
+   ========================================================= */
+var SETTINGS_DEF = [
+  { key:'house',  label:'حجم البيت',    def:'house',
+    opts:[{v:'flat',t:'شقة صغيرة'},{v:'house',t:'بيت'},{v:'big',t:'بيت كبير'}],
+    short:{ flat:'شقة صغيرة', house:'بيت', big:'بيت كبير' } },
+  { key:'len',    label:'مدة الجولة',   def:60,
+    opts:[{v:30,t:'٣٠'},{v:45,t:'٤٥'},{v:60,t:'٦٠'},{v:90,t:'٩٠'}],
+    short:function(v){ return ar(v) + ' ثانية'; } },
+  { key:'probes', label:'لقطات النور',  def:3,
+    opts:[{v:1,t:'١'},{v:3,t:'٣'},{v:5,t:'٥'}],
+    short:function(v){ return ar(v) + ' لقطات'; } },
+  { key:'rounds', label:'عدد الجولات',  def:3,
+    opts:[{v:3,t:'٣'},{v:5,t:'٥'},{v:7,t:'٧'}],
+    short:function(v){ return ar(v) + ' جولات'; } },
+];
+
+function defaultSettings(){
+  var o = {};
+  for (var i=0;i<SETTINGS_DEF.length;i++) o[SETTINGS_DEF[i].key] = SETTINGS_DEF[i].def;
+  return o;
+}
+function loadSettings(){
+  var o = defaultSettings();
+  try {
+    var raw = localStorage.getItem('hide60.settings.v2');
+    if (raw){
+      var saved = JSON.parse(raw);
+      for (var k in o){ if (saved && saved[k] !== undefined) o[k] = saved[k]; }
+    }
+  } catch (e) {}
+  return o;
+}
+function saveSettings(){
+  try { localStorage.setItem('hide60.settings.v2', JSON.stringify(SETTINGS)); } catch (e) {}
+}
+var SETTINGS = loadSettings();
+
+/* =========================================================
+   ٣) الأوضة: موديلات 3D حقيقية + طبقة أزرار فوقيها
+   ---------------------------------------------------------
+   الموديلات والكاميرا في room3d.js · نفس الـ id لكل مكان
+   ========================================================= */
+var roomInsts = [];
+var roomsMountedFor = null;
+
+function spotCount(house){
+  var h = (window.Room3D && window.Room3D.HOUSES) ? window.Room3D.HOUSES[house] : null;
+  return h ? h.spots : 15;
+}
+
+function makeRoomEl(slot){
+  var r = document.createElement('div');
+  r.className = 'room';
+  r.innerHTML = '<span class="room-loading">بيتظبط…</span>';
+  slot.appendChild(r);
+  return r;
+}
+
+function clearRooms(){
+  for (var i=0;i<roomInsts.length;i++){ try { roomInsts[i].destroy(); } catch(e){} }
+  roomInsts = [];
+  roomsMountedFor = null;
+  var h = $('slot-hide'), s = $('slot-search');
+  if (h) h.innerHTML = '';
+  if (s) s.innerHTML = '';
+}
+
+function mountRooms(){
+  if (!window.Room3D) return null;
+  var n = spotCount(SETTINGS.house);
+  if (roomsMountedFor === n && roomInsts.length) return Promise.resolve(true);
+
+  clearRooms();
+  S.slots = window.Room3D.gridSlots(SETTINGS.house);
+  var h = $('slot-hide'), s = $('slot-search');
+  if (!h || !s) return null;
+
+  var eh = makeRoomEl(h), es = makeRoomEl(s);
+  roomInsts = [
+    window.Room3D.mount(eh, S.slots, { house: SETTINGS.house }),
+    window.Room3D.mount(es, S.slots, { house: SETTINGS.house })
+  ];
+  roomsMountedFor = n;
+
+  for (var i=0;i<roomInsts.length;i++){
+    (function(inst, el){
+      inst.ready.then(function(){
+        var l = el.querySelector('.room-loading');
+        if (l) l.remove();
+        if (S.state) inst.sync(S.state, S.picked);
+      });
+    })(roomInsts[i], i ? es : eh);
+  }
+  if (S.state) syncRooms(S.state);
+  return Promise.all(roomInsts.map(function(i){ return i.ready; }));
+}
+
+function roomInfo(){ try { return roomInsts.map(function(i){ return i.info(); }); } catch(e){ return 'ERR '+e.message; } }
+
+function syncRooms(st){
+  for (var i=0;i<roomInsts.length;i++){
+    try { roomInsts[i].sync(st, S.picked); } catch(e){}
+  }
+}
+
+function spotName(id){
+  for (var i=0;i<S.slots.length;i++) if (S.slots[i].id === id){
+    var sp = S.slots[i];
+    var rooms = {};
+    for (var j=0;j<S.slots.length;j++) rooms[S.slots[j].room] = 1;
+    var multi = Object.keys(rooms).length > 1;
+    return multi && sp.roomName ? (sp.name + ' (' + sp.roomName + ')') : sp.name;
+  }
+  return '';
+}
+function spotIds(){
+  var out = [];
+  for (var i=0;i<S.slots.length;i++) out.push(S.slots[i].id);
+  return out;
+}
+
+/* =========================================================
+   ٤) حالة الواجهة
+   ========================================================= */
+var S = {
+  screen: 'home',
+  names: ['', ''],
+  scores: [0, 0],
+  round: 1,
+  hider: 0,
+  seeker: 1,
+  picked: null,
+  timeLeft: 60,
+  tick: null,
+  slots: [],
+  state: null,
+  roundDone: false
+};
+
+function roundsTotal(){ return SETTINGS.rounds; }
+
+/* =========================================================
+   ٥) شاشة الإعدادات
+   ========================================================= */
+function buildSettingsUI(){
+  var box = $('set-rows');
+  if (!box) return;
+  box.innerHTML = '';
+
+  for (var i=0;i<SETTINGS_DEF.length;i++){
+    (function(def){
+      var row = document.createElement('div');
+      row.className = 'set-row';
+
+      var k = document.createElement('span');
+      k.className = 'k';
+      k.textContent = def.label;
+      row.appendChild(k);
+
+      var seg = document.createElement('div');
+      seg.className = 'seg';
+      for (var j=0;j<def.opts.length;j++){
+        (function(opt){
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = opt.t;
+          if (SETTINGS[def.key] === opt.v) b.className = 'on';
+          b.addEventListener('click', function(){
+            SETTINGS[def.key] = opt.v;
+            saveSettings();
+            buildSettingsUI();
+            paintSummary();
+          });
+          seg.appendChild(b);
+        })(def.opts[j]);
+      }
+      row.appendChild(seg);
+      box.appendChild(row);
+    })(SETTINGS_DEF[i]);
+  }
+}
+
+function summaryText(){
+  var parts = [];
+  for (var i=0;i<SETTINGS_DEF.length;i++){
+    var d = SETTINGS_DEF[i], v = SETTINGS[d.key];
+    if (typeof d.short === 'function') parts.push(d.short(v));
+    else parts.push(d.short[v] || '');
+  }
+  return parts.join(' · ');
+}
+
+function paintSummary(){
+  var el = $('home-summary');
+  if (el) el.textContent = summaryText();
+}
+
+function paintScore(){
+  var html = '<b>' + S.names[0] + '</b> ' + ar(S.scores[0]) +
+             ' <span class="vs">·</span> ' +
+             '<b>' + S.names[1] + '</b> ' + ar(S.scores[1]);
+  var a = $('score-hide'), b = $('score-search');
+  if (a) a.innerHTML = html;
+  if (b) b.innerHTML = html;
+}
+
+/* =========================================================
+   ٦) رسم الحالة اللي جاية من المنطق
+   ========================================================= */
+function renderState(st){
+  if (!st) return;
+  S.state = st;
+
+  var rooms = document.querySelectorAll('.room');
+  for (var r=0;r<rooms.length;r++){
+    var isHide = rooms[r].parentNode && rooms[r].parentNode.id === 'slot-hide';
+    var spots = rooms[r].querySelectorAll('.spot');
+    for (var i=0;i<spots.length;i++){
+      var el = spots[i];
+      var id = el.getAttribute('data-spot');
+      var sp = (st.spots && st.spots[id]) || { status:'unknown' };
+
+      el.classList.remove('picked','probed','empty','hint','hit','miss');
+      var chip = el.querySelector('.chip');
+      chip.className = 'chip';
+      chip.textContent = '';
+
+      if (isHide){
+        if (S.picked === id) el.classList.add('picked');
+      } else {
+        if (sp.status === 'empty'){
+          el.classList.add('probed','empty');
+          chip.classList.add('on','empty'); chip.textContent = 'فاضي';
+        } else if (sp.status === 'hint'){
+          el.classList.add('probed','hint');
+          chip.classList.add('on','hint'); chip.textContent = sp.note || 'في حاجة هنا';
+        }
+      }
+
+      if (chip.classList.contains('on')) el.classList.add('chip-on');
+
+      var old = el.querySelector('.char');
+      if (old) old.remove();
+      if (st.phase === 'done' && st.hiddenSpot === id){
+        el.classList.add(st.found ? 'hit' : 'miss');
+        var c = document.createElement('span');
+        c.className = 'char';
+        c.innerHTML = '<span class="head"></span><span class="body"></span>';
+        el.appendChild(c);
+      }
+    }
+  }
+
+  syncRooms(st);
+
+  if (typeof st.probesLeft === 'number'){
+    $('probe-num').textContent = ar(st.probesLeft);
+    var dots = $('probe-dots').children;
+    for (var d=0; d<dots.length; d++) dots[d].className = (d < st.probesLeft) ? '' : 'used';
+  }
+
+  if (st.phase === 'guess'){
+    $('search-hint').innerHTML = '<b>آخر فرصة</b><span>دوس على المكان اللي شاكك فيه</span>';
+  } else if (st.phase === 'search'){
+    $('search-hint').innerHTML = '<b>دورك تدوّر</b><span>دوس على ' + ar(SETTINGS.probes) + ' أماكن تشوفها بالنور، وبعدين خمّن</span>';
+  }
+
+  /* خلصت اللقطات — نحوّل تلقائيًا للتخمين */
+  if (st.phase === 'search' && st.probesLeft === 0 && !S.autoGuess){
+    S.autoGuess = true;
+    setTimeout(function(){ logic({ type:'guessMode' }); }, 0);
+  }
+
+  if (st.phase === 'done') finishRound(st);
+}
+
+/* =========================================================
+   ٧) الشاشات والتدفق
+   ========================================================= */
+function showScreen(name){
+  var all = document.querySelectorAll('.screen');
+  for (var i=0;i<all.length;i++) all[i].classList.remove('on');
+  var el = $('s-' + name);
+  if (el) el.classList.add('on');
+  S.screen = name;
+  /* الأوضة بتتقاس وهي ظاهرة بس */
+  if (name === 'hide' || name === 'search'){
+    for (var k=0;k<roomInsts.length;k++){
+      try { roomInsts[k].resize(); roomInsts[k].settle(1200); } catch(e){}
+    }
+    if (S.state) syncRooms(S.state);
+  }
+}
+
+function logic(move){
+  if (window.HideLogic && typeof window.HideLogic.applyMove === 'function'){
+    try { window.HideLogic.applyMove(move); } catch (e) {}
+  }
+}
+
+function onSpot(id){
+  if (S.screen === 'hide'){
+    S.picked = id;
+    $('btn-done-hide').disabled = false;
+    logic({ type:'hide', spotId:id });
+    return;
+  }
+  if (S.screen === 'search'){
+    var st = S.state;
+    if (!st || st.phase === 'done') return;
+    if (st.phase === 'guess'){ logic({ type:'guess', spotId:id }); return; }
+    if (st.probesLeft > 0) logic({ type:'probe', spotId:id });
+  }
+}
+
+function beginHide(){
+  S.picked = null;
+  S.autoGuess = false;
+  S.roundDone = false;
+  S.timeLeft = SETTINGS.len;
+  stopTimer();
+  paintTimer();
+  paintScore();
+
+  $('btn-done-hide').disabled = true;
+  $('hide-round').textContent = ar(S.round) + ' من ' + ar(roundsTotal());
+  $('hide-name').textContent = S.names[S.hider];
+
+  logic({ type:'setup', probes: SETTINGS.probes, ids: spotIds() });
+  logic({ type:'restart' });
+  showScreen('hide');
+}
+
+function doneHide(){
+  if (!S.picked) return;
+  var seeker = S.names[S.seeker];
+  $('pass-title').textContent = 'ادي الموبايل لـ' + seeker;
+  $('pass-sub').textContent = 'متقولوش إنت مخبي فين. لما الموبايل يوصله، يدوس على الزرار اللي تحت.';
+  $('btn-pass').textContent = 'أنا ' + seeker + '، يلا ندور';
+  showScreen('pass');
+}
+
+function passGo(){
+  $('seek-name').textContent = S.names[S.seeker];
+  showScreen('search');
+  startTimer();
+}
+
+function finishRound(st){
+  if (S.roundDone) return;
+  S.roundDone = true;
+  stopTimer();
+
+  var found = !!st.found;
+  var place = spotName(st.hiddenSpot) || 'مكان مش معروف';
+  if (found) S.scores[S.seeker] += 1;
+  paintScore();
+
+  var last = (S.round >= roundsTotal());
+  var title, sub;
+
+  if (found){
+    title = 'لقيتوه!';
+    sub = 'لقى ' + S.names[S.hider] + ' مخبي في ' + place;
+  } else if (st.reason === 'timeout'){
+    title = 'خلص الوقت!';
+    sub = 'كان مخبي في ' + place;
+  } else {
+    title = 'غلط!';
+    sub = 'كان مخبي في ' + place;
+  }
+
+  if (last){
+    var w = S.scores[0] === S.scores[1] ? -1 : (S.scores[0] > S.scores[1] ? 0 : 1);
+    var verdict = (w < 0) ? 'تعادلوا' : ('كسب ' + S.names[w]);
+    sub = verdict + ' · آخر جولة: ' + sub;
+    $('btn-next').textContent = 'العبوا تاني من الأول';
+    $('btn-rematch').classList.add('hidden');
+  } else {
+    $('btn-next').textContent = 'دور ' + S.names[1 - S.hider] + ' يخبي';
+    $('btn-rematch').classList.remove('hidden');
+  }
+
+  $('res-title').textContent = title;
+  $('res-title').className = found ? 'win' : 'lose';
+  $('res-sub').textContent = sub;
+  $('sc-n1').textContent = S.names[0];
+  $('sc-v1').textContent = ar(S.scores[0]);
+  $('sc-n2').textContent = S.names[1];
+  $('sc-v2').textContent = ar(S.scores[1]);
+  showScreen('result');
+}
+
+function rematch(){
+  S.scores = [0,0];
+  S.round = 1;
+  S.hider = 0;
+  S.seeker = 1;
+  beginHide();
+}
+
+function nextRound(){
+  S.round += 1;
+  S.hider = 1 - S.hider;
+  S.seeker = 1 - S.seeker;
+  beginHide();
+}
+
+/* =========================================================
+   ٨) المؤقت
+   ========================================================= */
+function paintTimer(){
+  var total = SETTINGS.len;
+  var t = clamp(S.timeLeft, 0, total);
+  $('time').textContent = ar(t);
+  $('timefill').style.width = (t / total * 100) + '%';
+  var low = t <= Math.min(10, Math.round(total * 0.2));
+  $('timer').classList.toggle('low', low);
+  $('timebar').classList.toggle('low', low);
+}
+function startTimer(){
+  stopTimer();
+  S.timeLeft = SETTINGS.len;
+  paintTimer();
+  S.tick = setInterval(function(){
+    S.timeLeft -= 1;
+    paintTimer();
+    if (S.timeLeft <= 0){
+      stopTimer();
+      logic({ type:'timeout' });
+    }
+  }, 1000);
+}
+function stopTimer(){
+  if (S.tick){ clearInterval(S.tick); S.tick = null; }
+}
+
+/* =========================================================
+   ٩) الأزرار والتشغيل
+   ========================================================= */
+function readNames(){
+  var n1 = ($('n1').value || '').trim() || 'اللاعب الأول';
+  var n2 = ($('n2').value || '').trim() || 'اللاعب التاني';
+  S.names = [n1, n2];
+}
+
+function wire(){
+  $('btn-start').addEventListener('click', function(){
+    readNames();
+    buildSettingsUI();
+    showScreen('settings');
+  });
+
+  $('btn-set-back').addEventListener('click', function(){ showScreen('home'); });
+
+  $('btn-set-go').addEventListener('click', function(){
+    readNames();
+    var start = function(){
+      buildProbeDots();
+      S.scores = [0,0];
+      S.round = 1;
+      S.hider = 0;
+      S.seeker = 1;
+      beginHide();
+    };
+    var p = mountRooms();
+    if (p && p.then) p.then(start); else start();
+  });
+
+  /* أي دوسة على مكان في البيت بتروح للمنطق */
+  document.addEventListener('click', function(ev){
+    var t = ev.target;
+    while (t && t !== document){
+      if (t.classList && t.classList.contains('spot')){
+        onSpot(t.getAttribute('data-spot'));
+        return;
+      }
+      t = t.parentNode;
+    }
+  });
+
+  $('btn-done-hide').addEventListener('click', doneHide);
+  $('btn-pass').addEventListener('click', passGo);
+
+  $('btn-guess').addEventListener('click', function(){
+    var st = S.state;
+    if (!st || st.phase !== 'search') return;
+    logic({ type:'guessMode' });
+  });
+
+  $('btn-next').addEventListener('click', function(){
+    if (S.round >= roundsTotal()) rematch();
+    else nextRound();
+  });
+
+  $('btn-rematch').addEventListener('click', rematch);
+}
+
+function buildProbeDots(){
+  var box = $('probe-dots');
+  if (box) box.innerHTML = repeat('<i></i>', SETTINGS.probes);
+}
+
+function initLogic(){
+  if (S.logicReady) return;
+  var board = document.querySelector('#slot-search .room');
+  if (!board || !window.HideLogic || typeof window.HideLogic.init !== 'function') return;
+  S.logicReady = true;
+  try {
+    window.HideLogic.init(board, function(st){ renderState(st); });
+  } catch (e) {}
+}
+
+/* بنستنى الأوضة 3D تجهز قبل ما نبدأ */
+function whenRooms(fn){
+  function go(){
+    var p = mountRooms();
+    if (p && p.then) p.then(fn); else fn();
+  }
+  if (window.Room3D) go();
+  else window.addEventListener('room3d-ready', go, { once:true });
+}
+
+function boot(){
+  buildProbeDots();
+  buildSettingsUI();
+  paintSummary();
+  paintTimer();
+  wire();
+
+  whenRooms(function(){
+    initLogic();
+    var h = (location.hash || '').replace('#','');
+    if (h === 'settings' || h === 'hide' || h === 'search' || h === 'result'){ demo(h); return; }
+    showScreen('home');
+  });
+}
+
+/* اختصارات معاينة: #settings / #hide / #search / #result */
+function demo(which){
+  S.names = ['عبدالله','محمود'];
+  paintSummary();
+
+  if (which === 'settings'){
+    buildSettingsUI();
+    showScreen('settings');
+    return;
+  }
+
+  S.round = 1; S.hider = 0; S.seeker = 1;
+  S.scores = [1,0];
+  beginHide();
+
+  if (which === 'hide') return;
+
+  S.picked = S.slots[0].id;
+  logic({ type:'hide', spotId:S.picked });
+  $('seek-name').textContent = S.names[1];
+  showScreen('search');
+
+  if (which === 'search'){
+    logic({ type:'probe', spotId:S.slots[1].id });
+    startTimer();
+    S.timeLeft = Math.max(5, SETTINGS.len - 13);
+    paintTimer();
+    return;
+  }
+  if (which === 'result'){
+    logic({ type:'guessMode' });
+    logic({ type:'guess', spotId:S.picked });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+
+window.HideShell = {
+  showScreen: showScreen,
+  beginHide: beginHide,
+  passGo: passGo,
+  renderState: renderState,
+  state: function(){ return S; },
+  settings: function(){ return SETTINGS; },
+  slots: function(){ return S.slots; }
+};
+
+</script>
+<script type="module">
+  import * as Room3D from './room3d.js';
+  window.Room3D = Room3D;
+  window.dispatchEvent(new Event('room3d-ready'));
+</script>
+</body>
+</html>

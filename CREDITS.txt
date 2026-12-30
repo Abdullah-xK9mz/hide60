@@ -1,0 +1,36 @@
+استغماية في ٦٠ — الأصول والتراخيص
+====================================
+
+١) أثاث البيت (3D)
+   House Interior — 123 موديل · models.codelove.in
+   https://models.codelove.in/models/collection/q-house-interior/
+   الرخصة: CC0 1.0 (ملك عام) — مش مطلوب ذكر المصدر، وذكرناه في الصفحة برضه.
+   الموديلات المستخدمة (GLB، مقاسة بالمتر، مضغوطة بـ meshopt + WebP):
+
+     bathroom-bathtub, bathroom-shower1, bathroom-sink, bathroom-toilet
+     bathroom-towel, bathroom-washing-machine, bed-king, bed-single
+     bookshelf, carpet-round, chair-1, chair-2
+     chair-4, couch-medium1, couch-small2, drawer-1
+     drawer-2, drawer-3, drawer-4, drawer-5
+     houseplant-3, houseplant-6, houseplant-8, kitchen-1drawers
+     kitchen-2drawers, kitchen-3drawers, kitchen-cabinet1, kitchen-cabinet2
+     kitchen-fridge, kitchen-oven, kitchen-sink, light-floor1
+     light-floor3, night-stand-1, shelf-large, table-round-large
+     table-round-small, trashcan-cylindric, trashcan-small1, window-large1
+
+   عدد الملفات: ٤٠ · الحجم الكلي: ٣٤٢٬٧٠٤ بايت
+
+٢) الأيقونات
+   Kenney — Game Icons · https://kenney.nl/assets/game-icons
+   الرخصة: CC0 1.0
+   الملفات: assets/target.png (زرار التخمين) · assets/question.png
+   الحجم الكلي: ٦٬٧٩١ بايت
+
+٣) الكود
+   three.js (r170) · https://threejs.org — MIT License
+   GLTFLoader و MeshoptDecoder من three.js addons — MIT License
+   الحزمة room3d.js فيها three.js مضغوط بـ esbuild.
+
+٤) الباقي
+   كل حاجة تانية في الصفحة (الستايل، الشاشات، منطق الواجهة، رسم الجدران
+   والأرضيات والسجاد) مكتوبة من الأول للعبة دي.
